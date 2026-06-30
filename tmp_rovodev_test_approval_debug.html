@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Approval System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔧 Debug Approval System</h1>
+        
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- Database Structure Test -->
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4">1. Test Database Structure</h2>
+                <button id="testDb" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                    Check Database
+                </button>
+                <div id="dbResult" class="mt-4 text-sm"></div>
+            </div>
+            
+            <!-- Apply Database Fix -->
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4">2. Apply Database Fix</h2>
+                <button id="fixDb" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+                    Fix Database
+                </button>
+                <div id="fixResult" class="mt-4 text-sm"></div>
+            </div>
+            
+            <!-- Test Approval -->
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4">3. Test Approval</h2>
+                <input id="borrowingId" type="number" placeholder="Borrowing ID" class="border p-2 rounded mr-2">
+                <button id="testApprove" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
+                    Test Approve
+                </button>
+                <div id="approveResult" class="mt-4 text-sm"></div>
+            </div>
+            
+            <!-- Get Borrowings List -->
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4">4. Current Borrowings</h2>
+                <button id="getBorrowings" class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700">
+                    Get Borrowings
+                </button>
+                <div id="borrowingsResult" class="mt-4 text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Test Database Structure
+        document.getElementById('testDb').addEventListener('click', async () => {
+            const resultDiv = document.getElementById('dbResult');
+            resultDiv.innerHTML = '<div class="text-blue-600">Testing database...</div>';
+            
+            try {
+                const response = await fetch('/api/test-approval-fix');
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="space-y-2">
+                            <div class="${data.hasRequiredColumns.approved_by ? 'text-green-600' : 'text-red-600'}">
+                                approved_by: ${data.hasRequiredColumns.approved_by ? '✅ EXISTS' : '❌ MISSING'}
+                            </div>
+                            <div class="${data.hasRequiredColumns.approved_at ? 'text-green-600' : 'text-red-600'}">
+                                approved_at: ${data.hasRequiredColumns.approved_at ? '✅ EXISTS' : '❌ MISSING'}
+                            </div>
+                            <div class="text-sm text-gray-600">
+                                Sample borrowings: ${data.sampleBorrowings.length}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="text-red-600">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="text-red-600">Network error: ${error.message}</div>`;
+            }
+        });
+
+        // Fix Database
+        document.getElementById('fixDb').addEventListener('click', async () => {
+            const resultDiv = document.getElementById('fixResult');
+            resultDiv.innerHTML = '<div class="text-blue-600">Fixing database...</div>';
+            
+            try {
+                const response = await fetch('/api/fix-approval-columns', {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="text-green-600">
+                            <div class="font-semibold">✅ Database Fixed!</div>
+                            <div class="mt-2 space-y-1">
+                                ${data.results.map(result => `<div class="text-xs">• ${result}</div>`).join('')}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="text-red-600">Fix failed: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="text-red-600">Network error: ${error.message}</div>`;
+            }
+        });
+
+        // Test Approval
+        document.getElementById('testApprove').addEventListener('click', async () => {
+            const borrowingId = document.getElementById('borrowingId').value;
+            const resultDiv = document.getElementById('approveResult');
+            
+            if (!borrowingId) {
+                resultDiv.innerHTML = '<div class="text-red-600">Please enter a borrowing ID</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<div class="text-blue-600">Testing approval...</div>';
+            
+            try {
+                const response = await fetch('/api/borrowing/approve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ borrowingId: parseInt(borrowingId) })
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<div class="text-green-600">✅ Approval successful: ${data.message}</div>`;
+                } else {
+                    resultDiv.innerHTML = `<div class="text-red-600">❌ Approval failed: ${data.error}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="text-red-600">Network error: ${error.message}</div>`;
+            }
+        });
+
+        // Get Borrowings
+        document.getElementById('getBorrowings').addEventListener('click', async () => {
+            const resultDiv = document.getElementById('borrowingsResult');
+            resultDiv.innerHTML = '<div class="text-blue-600">Getting borrowings...</div>';
+            
+            try {
+                const response = await fetch('/api/borrowing');
+                const data = await response.json();
+                
+                if (Array.isArray(data)) {
+                    const pending = data.filter(b => b.status === 'pending');
+                    resultDiv.innerHTML = `
+                        <div class="space-y-2">
+                            <div class="font-semibold">Total borrowings: ${data.length}</div>
+                            <div class="text-yellow-600">Pending: ${pending.length}</div>
+                            ${pending.slice(0, 3).map(b => 
+                                `<div class="text-xs border-l-2 border-yellow-400 pl-2">
+                                    ID: ${b.id} | User: ${b.user_id} | Book: ${b.book_id} | Status: ${b.status}
+                                </div>`
+                            ).join('')}
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="text-red-600">Error: ${JSON.stringify(data)}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="text-red-600">Network error: ${error.message}</div>`;
+            }
+        });
+        
+        // Auto-run tests on page load
+        window.onload = () => {
+            document.getElementById('testDb').click();
+            document.getElementById('getBorrowings').click();
+        };
+    </script>
+</body>
+</html>

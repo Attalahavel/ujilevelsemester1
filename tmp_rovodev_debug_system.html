@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Perpustakaan System</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .log-area { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px; }
+        .section { background: #ffffff; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Debug Perpustakaan System</h1>
+    
+    <div id="status"></div>
+    
+    <div class="grid">
+        <div class="section">
+            <h2>📊 API Testing</h2>
+            <button onclick="testBooks()">Test Books API</button>
+            <button onclick="testUsers()">Test Users API</button>
+            <button onclick="testBorrowing()">Test Borrowing API</button>
+            <button onclick="testCreateBorrow()">Test Create Borrow</button>
+            
+            <h3>📋 API Results:</h3>
+            <div id="api-logs" class="log-area"></div>
+        </div>
+        
+        <div class="section">
+            <h2>👤 User Session Debug</h2>
+            <button onclick="checkSession()">Check Current Session</button>
+            <button onclick="loginAsStudent()">Login as Student</button>
+            <button onclick="loginAsAdmin()">Login as Admin</button>
+            <button onclick="clearSession()">Clear Session</button>
+            
+            <h3>🔍 Session Info:</h3>
+            <div id="session-logs" class="log-area"></div>
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>🧪 Complete Flow Test</h2>
+        <button onclick="runCompleteTest()" id="testBtn">Run Complete Test</button>
+        
+        <h3>🎯 Test Results:</h3>
+        <div id="test-logs" class="log-area"></div>
+    </div>
+
+    <script>
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function addLog(area, message, type = 'info') {
+            const logArea = document.getElementById(area);
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span style="color: #666;">[${timestamp}]</span> ${message}`;
+            if (type === 'error') logEntry.style.color = '#dc3545';
+            if (type === 'success') logEntry.style.color = '#28a745';
+            if (type === 'warning') logEntry.style.color = '#ffc107';
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        async function testBooks() {
+            try {
+                addLog('api-logs', '📚 Testing Books API...', 'info');
+                const response = await fetch('/api/books');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog('api-logs', `✅ Books API: ${Array.isArray(data) ? data.length : 'Invalid'} books found`, 'success');
+                    if (Array.isArray(data) && data.length > 0) {
+                        addLog('api-logs', `   Sample: ${data[0].judul || data[0].title} by ${data[0].penulis || data[0].author}`, 'info');
+                    }
+                } else {
+                    addLog('api-logs', `❌ Books API Error: ${data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                addLog('api-logs', `💥 Books API Exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function testUsers() {
+            try {
+                addLog('api-logs', '👥 Testing Users API...', 'info');
+                const response = await fetch('/api/users');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog('api-logs', `✅ Users API: ${Array.isArray(data) ? data.length : 'Invalid'} users found`, 'success');
+                } else {
+                    addLog('api-logs', `❌ Users API Error: ${data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                addLog('api-logs', `💥 Users API Exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function testBorrowing() {
+            try {
+                addLog('api-logs', '📋 Testing Borrowing API...', 'info');
+                const response = await fetch('/api/borrowing');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog('api-logs', `✅ Borrowing API: ${Array.isArray(data) ? data.length : 'Invalid'} borrowings found`, 'success');
+                    if (Array.isArray(data) && data.length > 0) {
+                        data.slice(0, 3).forEach((item, index) => {
+                            addLog('api-logs', `   ${index + 1}. User: ${item.user_id}, Book: ${item.book_id}, Status: ${item.status}`, 'info');
+                        });
+                    }
+                } else {
+                    addLog('api-logs', `❌ Borrowing API Error: ${data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                addLog('api-logs', `💥 Borrowing API Exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function testCreateBorrow() {
+            try {
+                addLog('api-logs', '➕ Testing Create Borrow API...', 'info');
+                const response = await fetch('/api/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: 'test123', bookId: 1 })
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog('api-logs', `✅ Create Borrow: ${data.message || 'Success'}`, 'success');
+                } else {
+                    addLog('api-logs', `❌ Create Borrow Error: ${data.error || data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                addLog('api-logs', `💥 Create Borrow Exception: ${error.message}`, 'error');
+            }
+        }
+
+        function checkSession() {
+            addLog('session-logs', '🔍 Checking current session...', 'info');
+            
+            const authToken = localStorage.getItem('auth_token');
+            const userId = localStorage.getItem('logged_in_user_id');
+            const userData = localStorage.getItem('logged_in_user_data');
+            
+            addLog('session-logs', `Auth Token: ${authToken ? 'Present' : 'Missing'}`, authToken ? 'success' : 'warning');
+            addLog('session-logs', `User ID: ${userId || 'Missing'}`, userId ? 'success' : 'warning');
+            
+            if (userData) {
+                try {
+                    const user = JSON.parse(userData);
+                    addLog('session-logs', `User: ${user.name} (${user.role})`, 'success');
+                    addLog('session-logs', `Email: ${user.email}`, 'info');
+                } catch (e) {
+                    addLog('session-logs', `❌ Invalid user data format`, 'error');
+                }
+            } else {
+                addLog('session-logs', `❌ No user data found`, 'warning');
+            }
+        }
+
+        async function loginAsStudent() {
+            try {
+                addLog('session-logs', '🎓 Attempting student login...', 'info');
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'simpletest@example.com',
+                        password: 'password123'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    localStorage.setItem('auth_token', result.token);
+                    localStorage.setItem('logged_in_user_id', result.user.id);
+                    localStorage.setItem('logged_in_user_data', JSON.stringify(result.user));
+                    
+                    addLog('session-logs', `✅ Student login success: ${result.user.name}`, 'success');
+                    addLog('session-logs', `Role: ${result.user.role}`, 'info');
+                } else {
+                    addLog('session-logs', `❌ Student login failed: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                addLog('session-logs', `💥 Login exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function loginAsAdmin() {
+            try {
+                addLog('session-logs', '👑 Attempting admin login...', 'info');
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@perpus.com',
+                        password: 'admin123'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    localStorage.setItem('auth_token', result.token);
+                    localStorage.setItem('logged_in_user_id', result.user.id);
+                    localStorage.setItem('logged_in_user_data', JSON.stringify(result.user));
+                    
+                    addLog('session-logs', `✅ Admin login success: ${result.user.name}`, 'success');
+                    addLog('session-logs', `Role: ${result.user.role}`, 'info');
+                } else {
+                    addLog('session-logs', `❌ Admin login failed: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                addLog('session-logs', `💥 Login exception: ${error.message}`, 'error');
+            }
+        }
+
+        function clearSession() {
+            localStorage.clear();
+            addLog('session-logs', '🧹 Session cleared', 'info');
+        }
+
+        async function runCompleteTest() {
+            const testBtn = document.getElementById('testBtn');
+            testBtn.disabled = true;
+            testBtn.textContent = 'Testing...';
+            
+            document.getElementById('test-logs').innerHTML = '';
+            
+            try {
+                addLog('test-logs', '🚀 Starting complete system test...', 'info');
+                
+                // Step 1: Login as student
+                addLog('test-logs', '1️⃣ Login as student...', 'info');
+                await loginAsStudent();
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // Step 2: Test borrow flow
+                addLog('test-logs', '2️⃣ Testing borrow flow...', 'info');
+                const userData = JSON.parse(localStorage.getItem('logged_in_user_data'));
+                
+                const borrowResponse = await fetch('/api/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: userData.id, bookId: 1 })
+                });
+                const borrowResult = await borrowResponse.json();
+                
+                if (borrowResponse.ok) {
+                    addLog('test-logs', `✅ Borrow request: ${borrowResult.message}`, 'success');
+                } else {
+                    addLog('test-logs', `⚠️ Borrow response: ${borrowResult.error || borrowResult.message}`, 'warning');
+                }
+                
+                // Step 3: Check borrowing history
+                addLog('test-logs', '3️⃣ Checking borrowing history...', 'info');
+                const historyResponse = await fetch(`/api/borrowing?userId=${userData.id}`);
+                const historyData = await historyResponse.json();
+                
+                addLog('test-logs', `📊 History found: ${Array.isArray(historyData) ? historyData.length : 0} records`, 'success');
+                
+                // Step 4: Login as admin
+                addLog('test-logs', '4️⃣ Login as admin...', 'info');
+                await loginAsAdmin();
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // Step 5: Check admin borrowing view
+                addLog('test-logs', '5️⃣ Testing admin borrowing view...', 'info');
+                const adminBorrowingResponse = await fetch('/api/borrowing');
+                const adminBorrowingData = await adminBorrowingResponse.json();
+                
+                addLog('test-logs', `📊 Admin view: ${Array.isArray(adminBorrowingData) ? adminBorrowingData.length : 0} total borrowings`, 'success');
+                
+                const pendingCount = Array.isArray(adminBorrowingData) ? adminBorrowingData.filter(b => b.status === 'pending').length : 0;
+                addLog('test-logs', `⏳ Pending approvals: ${pendingCount}`, 'info');
+                
+                addLog('test-logs', '🎉 Complete test finished!', 'success');
+                
+            } catch (error) {
+                addLog('test-logs', `💥 Test error: ${error.message}`, 'error');
+            }
+            
+            testBtn.disabled = false;
+            testBtn.textContent = 'Run Complete Test';
+        }
+
+        // Auto check session on load
+        window.onload = function() {
+            updateStatus('🔧 Debug tool ready. Start with API tests or session check.', 'info');
+            checkSession();
+        };
+    </script>
+</body>
+</html>

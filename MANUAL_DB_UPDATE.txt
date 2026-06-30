@@ -1,0 +1,52 @@
+🔧 CARA MANUAL UPDATE DATABASE - PASTI BERHASIL!
+
+=== COPY-PASTE KE phpMyAdmin ===
+
+1. Buka: http://localhost/phpmyadmin
+2. Login dengan user MySQL Anda
+3. Pilih database "db_perpus" di sidebar kiri
+4. Klik tab "SQL" di atas
+5. COPY semua teks di bawah ini dan PASTE ke kotak SQL:
+
+-- ========== MULAI COPY DARI SINI ==========
+
+USE db_perpus;
+
+-- Update status enum
+ALTER TABLE borrowing 
+MODIFY status ENUM('pending', 'approved', 'ready_pickup', 'borrowed', 'returned', 'rejected', 'overdue', 'lost') 
+DEFAULT 'pending';
+
+-- Tambah kolom baru
+ALTER TABLE borrowing 
+ADD COLUMN IF NOT EXISTS approved_by INT NULL,
+ADD COLUMN IF NOT EXISTS approved_at TIMESTAMP NULL,
+ADD COLUMN IF NOT EXISTS pickup_date DATE NULL,
+ADD COLUMN IF NOT EXISTS rejection_reason TEXT NULL;
+
+-- Tambah foreign key
+ALTER TABLE borrowing 
+ADD CONSTRAINT IF NOT EXISTS fk_borrowing_approved_by 
+FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL;
+
+-- Tambah indexes
+CREATE INDEX IF NOT EXISTS idx_borrowing_approved_by ON borrowing(approved_by);
+CREATE INDEX IF NOT EXISTS idx_borrowing_pickup_date ON borrowing(pickup_date);
+
+-- Sample books untuk testing
+INSERT IGNORE INTO books (title, author, category_id, isbn, publisher, publication_year, description, stock, available_stock, location, status) 
+VALUES 
+('Harry Potter dan Batu Bertuah', 'J.K. Rowling', 1, '9786020377019', 'Gramedia', 2020, 'Novel fantasi terkenal.', 3, 3, 'Rak A1', 'Available'),
+('Clean Code', 'Robert C. Martin', 1, '9780132350884', 'Prentice Hall', 2008, 'Panduan coding yang bersih.', 2, 2, 'Rak B2', 'Available'),
+('Sapiens', 'Yuval Noah Harari', 1, '9786024246945', 'Pustaka Alvabet', 2019, 'Sejarah umat manusia.', 1, 1, 'Rak C3', 'Available');
+
+-- Cek hasil
+DESCRIBE borrowing;
+SELECT 'Database update completed!' as status;
+
+-- ========== SAMPAI SINI ==========
+
+6. Klik tombol "Go" atau "Execute"
+7. Lihat hasil di bawah - harus ada pesan "Database update completed!"
+
+🎉 SELESAI! Database siap untuk sistem approval!

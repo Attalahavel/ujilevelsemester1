@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test User Isolation - Library System</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .container { background: #f5f5f5; padding: 20px; border-radius: 10px; margin: 10px 0; }
+        .user1 { background: #e3f2fd; }
+        .user2 { background: #f3e5f5; }
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        .login-btn { background: #4caf50; color: white; }
+        .borrow-btn { background: #2196f3; color: white; }
+        .logout-btn { background: #f44336; color: white; }
+        .result { background: white; padding: 10px; margin: 10px 0; border-radius: 5px; border-left: 4px solid #2196f3; }
+        pre { background: #1e1e1e; color: #fff; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test User Isolation - Library System</h1>
+    <p>Test ini memastikan setiap user memiliki data peminjaman yang terpisah</p>
+
+    <div class="container user1">
+        <h2>👤 User 1: atala@gmail.com</h2>
+        <button class="login-btn" onclick="loginUser('atala@gmail.com')">Login atala@gmail.com</button>
+        <button class="borrow-btn" onclick="borrowBook(1, 'Harry Potter')">Ajukan Pinjam Harry Potter</button>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="container user2">
+        <h2>👤 User 2: botol@gmail.com</h2>
+        <button class="login-btn" onclick="loginUser('botol@gmail.com')">Login botol@gmail.com</button>
+        <button class="borrow-btn" onclick="borrowBook(2, 'Clean Code')">Ajukan Pinjam Clean Code</button>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="container">
+        <h2>📊 Dashboard Check</h2>
+        <button onclick="checkDashboard()" style="background: #ff9800; color: white;">Check Current User Dashboard</button>
+        <button onclick="window.open('/dashboard', '_blank')" style="background: #607d8b; color: white;">Open Dashboard</button>
+        <button onclick="window.open('/riwayat', '_blank')" style="background: #795548; color: white;">Open Riwayat</button>
+    </div>
+
+    <div class="result" id="result">
+        <h3>📋 Test Results:</h3>
+        <p>Klik tombol di atas untuk melakukan testing...</p>
+    </div>
+
+    <div class="container">
+        <h2>✅ Expected Results:</h2>
+        <ul>
+            <li><strong>User Isolation:</strong> atala@gmail.com hanya lihat peminjaman dia sendiri</li>
+            <li><strong>Data Separation:</strong> botol@gmail.com tidak melihat data atala@gmail.com</li>
+            <li><strong>Unique ID:</strong> Setiap user punya ID database yang berbeda</li>
+            <li><strong>Auto Refresh:</strong> Dashboard update setiap 10 detik</li>
+        </ul>
+    </div>
+
+    <script>
+        const baseUrl = window.location.origin;
+        
+        function log(message, type = 'info') {
+            const result = document.getElementById('result');
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'success' ? '#4caf50' : type === 'error' ? '#f44336' : '#2196f3';
+            
+            result.innerHTML += `
+                <div style="margin: 5px 0; padding: 5px; border-left: 4px solid ${color};">
+                    <strong>[${timestamp}]</strong> ${message}
+                </div>
+            `;
+            result.scrollTop = result.scrollHeight;
+            console.log(`[${timestamp}] ${message}`);
+        }
+
+        async function loginUser(email) {
+            try {
+                log(`🔑 Attempting login for ${email}...`);
+                
+                const response = await fetch(`${baseUrl}/api/quick-login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    localStorage.setItem('auth-token', result.token);
+                    localStorage.setItem('user-data', JSON.stringify(result.user));
+                    
+                    log(`✅ Login berhasil untuk ${email} (ID: ${result.user.id})`, 'success');
+                    log(`📝 Token: ${result.token.substring(0, 30)}...`);
+                } else {
+                    log(`❌ Login gagal untuk ${email}: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Login error: ${error.message}`, 'error');
+            }
+        }
+
+        async function borrowBook(bookId, bookTitle) {
+            try {
+                const userData = localStorage.getItem('user-data');
+                if (!userData) {
+                    log('❌ Please login first!', 'error');
+                    return;
+                }
+
+                const user = JSON.parse(userData);
+                log(`📚 ${user.email} mencoba pinjam "${bookTitle}"...`);
+
+                const response = await fetch(`${baseUrl}/api/borrow`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: user.id,
+                        bookId: bookId
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    log(`✅ Berhasil ajukan pinjam "${bookTitle}" untuk ${user.email}`, 'success');
+                    log(`📋 Status: ${result.status}, Next: ${result.nextStep}`);
+                } else {
+                    log(`❌ Gagal pinjam "${bookTitle}": ${result.error}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Borrow error: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkDashboard() {
+            try {
+                const userData = localStorage.getItem('user-data');
+                if (!userData) {
+                    log('❌ No user logged in', 'error');
+                    return;
+                }
+
+                const user = JSON.parse(userData);
+                log(`📊 Checking dashboard untuk ${user.email} (ID: ${user.id})...`);
+
+                const response = await fetch(`${baseUrl}/api/borrowing?userId=${user.id}`);
+                const borrowings = await response.json();
+
+                log(`📋 ${user.email} memiliki ${borrowings.length} peminjaman:`, 'success');
+                
+                if (borrowings.length === 0) {
+                    log('   → Tidak ada peminjaman');
+                } else {
+                    borrowings.forEach((borrowing, index) => {
+                        log(`   ${index + 1}. ${borrowing.book_title || 'Unknown'} (${borrowing.status})`);
+                    });
+                }
+
+            } catch (error) {
+                log(`❌ Dashboard check error: ${error.message}`, 'error');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('auth-token');
+            localStorage.removeItem('user-data');
+            log('🚪 Logged out successfully', 'success');
+        }
+
+        // Auto-check current session on load
+        window.onload = function() {
+            const userData = localStorage.getItem('user-data');
+            if (userData) {
+                const user = JSON.parse(userData);
+                log(`🔄 Current session: ${user.email} (ID: ${user.id})`);
+            } else {
+                log('🔄 No active session');
+            }
+        }
+    </script>
+</body>
+</html>

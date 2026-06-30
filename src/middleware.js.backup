@@ -1,0 +1,54 @@
+import { NextResponse } from 'next/server';
+import jwt from 'jsonwebtoken';
+
+export function middleware(request) {
+  const { pathname } = request.nextUrl;
+
+  // Protected routes yang perlu authentication
+  const protectedRoutes = ['/dashboard', '/admin', '/guard'];
+  const adminRoutes = ['/admin'];
+  const guardRoutes = ['/guard'];
+
+  // Check if accessing protected route
+  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  const isAdminRoute = adminRoutes.some(route => pathname.startsWith(route));
+  const isGuardRoute = guardRoutes.some(route => pathname.startsWith(route));
+
+  if (isProtectedRoute) {
+    // Get token from cookies
+    const token = request.cookies.get('auth-token')?.value;
+
+    if (!token) {
+      // No token, redirect to login
+      return NextResponse.redirect(new URL('/login?error=unauthorized', request.url));
+    }
+
+    try {
+      // Verify token
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+      const userRole = decoded.role;
+
+      // Role-based access control
+      if (isAdminRoute && userRole !== 'admin') {
+        return NextResponse.redirect(new URL('/dashboard?error=access-denied', request.url));
+      }
+
+      if (isGuardRoute && userRole !== 'guard' && userRole !== 'admin') {
+        return NextResponse.redirect(new URL('/dashboard?error=access-denied', request.url));
+      }
+
+      // Allow access
+      return NextResponse.next();
+
+    } catch (error) {
+      // Invalid token, redirect to login
+      return NextResponse.redirect(new URL('/login?error=invalid-token', request.url));
+    }
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/guard/:path*']
+};

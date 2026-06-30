@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Fix Database Issues</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1000px; margin: 0 auto; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .log { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px; margin: 10px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Quick Fix Database Issues</h1>
+    
+    <div id="status"></div>
+    
+    <div class="grid">
+        <div>
+            <h2>📊 Database Check</h2>
+            <button onclick="checkDatabaseStructure()">Check Database Structure</button>
+            <button onclick="testSimpleBorrow()">Test Simple Borrow</button>
+            <div id="db-logs" class="log"></div>
+        </div>
+        
+        <div>
+            <h2>🧪 Direct Testing</h2>
+            <button onclick="loginAndBorrow()">Login + Borrow Flow</button>
+            <button onclick="checkBorrowingHistory()">Check History</button>
+            <div id="test-logs" class="log"></div>
+        </div>
+    </div>
+
+    <script>
+        function updateStatus(message, type = 'info') {
+            document.getElementById('status').innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function addLog(area, message, type = 'info') {
+            const logArea = document.getElementById(area);
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span style="color: #666;">[${timestamp}]</span> ${message}`;
+            if (type === 'error') logEntry.style.color = '#dc3545';
+            if (type === 'success') logEntry.style.color = '#28a745';
+            if (type === 'warning') logEntry.style.color = '#ffc107';
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        async function checkDatabaseStructure() {
+            try {
+                addLog('db-logs', '🔍 Checking database structure...', 'info');
+                
+                const response = await fetch('/api/check-database-structure');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog('db-logs', '✅ Database structure retrieved', 'success');
+                    
+                    // Show books table columns
+                    const booksColumns = data.tables.books.structure.map(col => `${col.Field} (${col.Type})`);
+                    addLog('db-logs', `📚 Books columns: ${booksColumns.join(', ')}`, 'info');
+                    
+                    // Check if we have title or judul
+                    const hasTitle = data.tables.books.structure.some(col => col.Field === 'title');
+                    const hasJudul = data.tables.books.structure.some(col => col.Field === 'judul');
+                    
+                    addLog('db-logs', `🔍 Has 'title': ${hasTitle}, Has 'judul': ${hasJudul}`, hasTitle ? 'success' : 'warning');
+                    
+                    // Show sample book
+                    if (data.tables.books.sample.length > 0) {
+                        const book = data.tables.books.sample[0];
+                        addLog('db-logs', `📖 Sample book: ID=${book.id}, Title=${book.title || book.judul || 'N/A'}`, 'info');
+                    }
+                    
+                    // Show borrowing table
+                    const borrowingColumns = data.tables.borrowing.structure.map(col => col.Field);
+                    addLog('db-logs', `📋 Borrowing columns: ${borrowingColumns.join(', ')}`, 'info');
+                    
+                } else {
+                    addLog('db-logs', `❌ Database check failed: ${data.error}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog('db-logs', `💥 Exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function testSimpleBorrow() {
+            try {
+                addLog('db-logs', '🧪 Testing simple borrow API...', 'info');
+                
+                const response = await fetch('/api/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: 'test123',
+                        bookId: 1
+                    })
+                });
+                
+                const result = await response.json();
+                
+                addLog('db-logs', `📊 Borrow API status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                if (response.ok) {
+                    addLog('db-logs', `✅ Borrow success: ${result.message}`, 'success');
+                    addLog('db-logs', `📝 Borrowing ID: ${result.borrowingId}`, 'info');
+                } else {
+                    addLog('db-logs', `❌ Borrow failed: ${result.error}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog('db-logs', `💥 Borrow test exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function loginAndBorrow() {
+            try {
+                addLog('test-logs', '🔐 Login as student...', 'info');
+                
+                // Login
+                const loginResponse = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'simpletest@example.com',
+                        password: 'password123'
+                    })
+                });
+                
+                const loginResult = await loginResponse.json();
+                
+                if (loginResult.success) {
+                    addLog('test-logs', `✅ Login success: ${loginResult.user.name}`, 'success');
+                    
+                    // Save login data
+                    localStorage.setItem('auth_token', loginResult.token);
+                    localStorage.setItem('logged_in_user_id', loginResult.user.id);
+                    localStorage.setItem('logged_in_user_data', JSON.stringify(loginResult.user));
+                    
+                    // Try to borrow
+                    addLog('test-logs', '📚 Attempting to borrow book...', 'info');
+                    
+                    const borrowResponse = await fetch('/api/borrow', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            userId: loginResult.user.id,
+                            bookId: 1
+                        })
+                    });
+                    
+                    const borrowResult = await borrowResponse.json();
+                    
+                    if (borrowResponse.ok) {
+                        addLog('test-logs', `✅ Borrow success: ${borrowResult.message}`, 'success');
+                    } else {
+                        addLog('test-logs', `❌ Borrow failed: ${borrowResult.error}`, 'error');
+                    }
+                    
+                } else {
+                    addLog('test-logs', `❌ Login failed: ${loginResult.message}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog('test-logs', `💥 Login+Borrow exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkBorrowingHistory() {
+            try {
+                addLog('test-logs', '📋 Checking borrowing history...', 'info');
+                
+                const userData = localStorage.getItem('logged_in_user_data');
+                let userId = 'unknown';
+                
+                if (userData) {
+                    const user = JSON.parse(userData);
+                    userId = user.id;
+                    addLog('test-logs', `👤 Current user: ${user.name} (ID: ${userId})`, 'info');
+                }
+                
+                // Check with userId
+                const historyResponse = await fetch(`/api/borrowing?userId=${userId}`);
+                const historyData = await historyResponse.json();
+                
+                if (historyResponse.ok) {
+                    addLog('test-logs', `📊 User history: ${Array.isArray(historyData) ? historyData.length : 0} records`, 'success');
+                    
+                    if (Array.isArray(historyData) && historyData.length > 0) {
+                        historyData.slice(0, 3).forEach((item, index) => {
+                            addLog('test-logs', `   ${index + 1}. Book: ${item.book_title || 'ID: ' + item.book_id}, Status: ${item.status}`, 'info');
+                        });
+                    }
+                } else {
+                    addLog('test-logs', `❌ History check failed: ${historyData.error}`, 'error');
+                }
+                
+                // Check all borrowings
+                const allResponse = await fetch('/api/borrowing');
+                const allData = await allResponse.json();
+                
+                if (allResponse.ok) {
+                    addLog('test-logs', `📈 Total borrowings: ${Array.isArray(allData) ? allData.length : 0}`, 'info');
+                } else {
+                    addLog('test-logs', `❌ All borrowings check failed`, 'error');
+                }
+                
+            } catch (error) {
+                addLog('test-logs', `💥 History check exception: ${error.message}`, 'error');
+            }
+        }
+
+        // Auto load
+        window.onload = function() {
+            updateStatus('🔧 Quick fix tool ready. Start with database structure check.', 'info');
+        };
+    </script>
+</body>
+</html>

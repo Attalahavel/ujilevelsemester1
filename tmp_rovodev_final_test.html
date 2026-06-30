@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final System Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .status { padding: 15px; margin: 15px 0; border-radius: 8px; border-left: 5px solid; }
+        .success { background: #d4edda; color: #155724; border-color: #28a745; }
+        .error { background: #f8d7da; color: #721c24; border-color: #dc3545; }
+        .info { background: #d1ecf1; color: #0c5460; border-color: #17a2b8; }
+        .warning { background: #fff3cd; color: #856404; border-color: #ffc107; }
+        button { padding: 12px 24px; margin: 8px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-warning:hover { background: #e0a800; }
+        .step { background: #ffffff; border: 2px solid #dee2e6; border-radius: 8px; padding: 20px; margin: 15px 0; }
+        .step-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; color: #495057; }
+        .log { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 15px; height: 200px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 12px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Final Complete System Test</h1>
+    <p>Test lengkap untuk memverifikasi approval system dan riwayat peminjaman bekerja dengan benar.</p>
+    
+    <div id="status"></div>
+    
+    <div class="step">
+        <div class="step-title">1️⃣ Setup & Login</div>
+        <button onclick="loginAsStudent()" class="btn-success">Login as Student</button>
+        <button onclick="loginAsAdmin()" class="btn-warning">Login as Admin</button>
+        <button onclick="checkCurrentUser()">Check Current User</button>
+    </div>
+
+    <div class="step">
+        <div class="step-title">2️⃣ Create Borrowing Request</div>
+        <button onclick="createBorrowingRequest()">Student: Borrow Book</button>
+        <button onclick="checkBorrowingStatus()">Check Borrowing Status</button>
+    </div>
+
+    <div class="step">
+        <div class="step-title">3️⃣ Admin Approval</div>
+        <button onclick="listPendingBorrowings()">List Pending Borrowings</button>
+        <button onclick="approveBorrowing()">Admin: Approve First Pending</button>
+    </div>
+
+    <div class="step">
+        <div class="step-title">4️⃣ Verify Results</div>
+        <button onclick="checkStudentHistory()">Check Student History</button>
+        <button onclick="runCompleteFlow()">🚀 Run Complete Flow</button>
+    </div>
+
+    <div class="step">
+        <div class="step-title">📋 Test Results</div>
+        <div id="test-logs" class="log"></div>
+    </div>
+
+    <script>
+        let currentBorrowingId = null;
+        let studentUser = null;
+        let adminUser = null;
+
+        function updateStatus(message, type = 'info') {
+            document.getElementById('status').innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function addLog(message, type = 'info') {
+            const logArea = document.getElementById('test-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span style="color: #666;">[${timestamp}]</span> ${message}`;
+            if (type === 'error') logEntry.style.color = '#dc3545';
+            if (type === 'success') logEntry.style.color = '#28a745';
+            if (type === 'warning') logEntry.style.color = '#ffc107';
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        async function loginAsStudent() {
+            try {
+                addLog('🎓 Logging in as student...', 'info');
+                
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'simpletest@example.com',
+                        password: 'password123'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    studentUser = result.user;
+                    localStorage.setItem('auth_token', result.token);
+                    localStorage.setItem('logged_in_user_id', result.user.id);
+                    localStorage.setItem('logged_in_user_data', JSON.stringify(result.user));
+                    
+                    addLog(`✅ Student login success: ${result.user.name} (ID: ${result.user.id})`, 'success');
+                    updateStatus(`Student logged in: ${result.user.name}`, 'success');
+                } else {
+                    addLog(`❌ Student login failed: ${result.message}`, 'error');
+                    updateStatus('Student login failed', 'error');
+                }
+            } catch (error) {
+                addLog(`💥 Student login error: ${error.message}`, 'error');
+            }
+        }
+
+        async function loginAsAdmin() {
+            try {
+                addLog('👑 Logging in as admin...', 'info');
+                
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@perpus.com',
+                        password: 'admin123'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    adminUser = result.user;
+                    // Don't overwrite student session, keep admin data separate
+                    addLog(`✅ Admin login success: ${result.user.name} (Role: ${result.user.role})`, 'success');
+                    updateStatus(`Admin ready: ${result.user.name}`, 'success');
+                } else {
+                    addLog(`❌ Admin login failed: ${result.message}`, 'error');
+                    updateStatus('Admin login failed', 'error');
+                }
+            } catch (error) {
+                addLog(`💥 Admin login error: ${error.message}`, 'error');
+            }
+        }
+
+        function checkCurrentUser() {
+            const userData = localStorage.getItem('logged_in_user_data');
+            if (userData) {
+                const user = JSON.parse(userData);
+                addLog(`👤 Current session: ${user.name} (ID: ${user.id}, Role: ${user.role || 'user'})`, 'info');
+            } else {
+                addLog('❌ No user session found', 'warning');
+            }
+        }
+
+        async function createBorrowingRequest() {
+            try {
+                if (!studentUser) {
+                    addLog('❌ Please login as student first', 'error');
+                    return;
+                }
+
+                addLog(`📚 Creating borrowing request for student ${studentUser.id}...`, 'info');
+                
+                const response = await fetch('/api/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: studentUser.id,
+                        bookId: 1
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    currentBorrowingId = result.borrowingId;
+                    addLog(`✅ Borrowing request created: ID ${result.borrowingId}`, 'success');
+                    addLog(`📋 Status: ${result.status}`, 'info');
+                    updateStatus(`Borrowing request created: ID ${result.borrowingId}`, 'success');
+                } else {
+                    addLog(`❌ Borrowing request failed: ${result.error}`, 'error');
+                    updateStatus('Borrowing request failed', 'error');
+                }
+            } catch (error) {
+                addLog(`💥 Borrowing request error: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkBorrowingStatus() {
+            try {
+                addLog('🔍 Checking borrowing status...', 'info');
+                
+                const response = await fetch('/api/borrowing');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const borrowings = Array.isArray(data) ? data : [];
+                    const pending = borrowings.filter(b => b.status === 'pending');
+                    const approved = borrowings.filter(b => b.status === 'approved');
+                    
+                    addLog(`📊 Total borrowings: ${borrowings.length}`, 'info');
+                    addLog(`⏳ Pending: ${pending.length}`, 'warning');
+                    addLog(`✅ Approved: ${approved.length}`, 'success');
+                    
+                    if (pending.length > 0) {
+                        addLog(`🎯 Latest pending ID: ${pending[0].id}`, 'info');
+                        currentBorrowingId = pending[0].id;
+                    }
+                } else {
+                    addLog(`❌ Failed to check status: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                addLog(`💥 Status check error: ${error.message}`, 'error');
+            }
+        }
+
+        async function listPendingBorrowings() {
+            try {
+                addLog('📋 Listing pending borrowings...', 'info');
+                
+                const response = await fetch('/api/borrowing');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const pending = Array.isArray(data) ? data.filter(b => b.status === 'pending') : [];
+                    
+                    addLog(`⏳ Found ${pending.length} pending borrowings:`, 'info');
+                    pending.forEach((borrowing, index) => {
+                        addLog(`   ${index + 1}. ID: ${borrowing.id}, User: ${borrowing.user_id}, Book: ${borrowing.book_id}`, 'info');
+                    });
+                    
+                    if (pending.length > 0) {
+                        currentBorrowingId = pending[0].id;
+                        addLog(`🎯 Will approve borrowing ID: ${currentBorrowingId}`, 'warning');
+                    }
+                } else {
+                    addLog(`❌ Failed to list pending: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                addLog(`💥 List pending error: ${error.message}`, 'error');
+            }
+        }
+
+        async function approveBorrowing() {
+            try {
+                if (!currentBorrowingId) {
+                    addLog('❌ No borrowing ID to approve. Check pending borrowings first.', 'error');
+                    return;
+                }
+
+                addLog(`✅ Approving borrowing ID: ${currentBorrowingId}...`, 'info');
+                
+                const response = await fetch('/api/borrowing/approve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ borrowingId: currentBorrowingId })
+                });
+
+                const result = await response.json();
+                
+                addLog(`📊 Approval response status: ${response.status}`, 'info');
+                addLog(`📝 Response: ${JSON.stringify(result)}`, 'info');
+                
+                if (response.ok) {
+                    addLog(`✅ Approval successful: ${result.message}`, 'success');
+                    addLog(`🔢 Affected rows: ${result.affectedRows}`, 'info');
+                    updateStatus('Borrowing approved successfully!', 'success');
+                } else {
+                    addLog(`❌ Approval failed: ${result.error}`, 'error');
+                    updateStatus('Approval failed', 'error');
+                }
+            } catch (error) {
+                addLog(`💥 Approval error: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkStudentHistory() {
+            try {
+                if (!studentUser) {
+                    addLog('❌ No student user available for history check', 'error');
+                    return;
+                }
+
+                addLog(`📚 Checking history for student ${studentUser.id}...`, 'info');
+                
+                const response = await fetch(`/api/borrowing?userId=${studentUser.id}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const history = Array.isArray(data) ? data : [];
+                    addLog(`📊 Student has ${history.length} borrowing records`, 'success');
+                    
+                    history.forEach((item, index) => {
+                        addLog(`   ${index + 1}. ID: ${item.id}, Book: ${item.book_title || item.book_id}, Status: ${item.status}`, 'info');
+                    });
+                    
+                    const approved = history.filter(h => h.status === 'approved').length;
+                    addLog(`✅ Approved borrowings: ${approved}`, 'success');
+                    
+                    if (approved > 0) {
+                        updateStatus('Student history updated! Approval system working.', 'success');
+                    }
+                } else {
+                    addLog(`❌ History check failed: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                addLog(`💥 History check error: ${error.message}`, 'error');
+            }
+        }
+
+        async function runCompleteFlow() {
+            addLog('🚀 Starting complete flow test...', 'info');
+            updateStatus('Running complete flow test...', 'info');
+            
+            try {
+                // Step 1: Login as student
+                await loginAsStudent();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Step 2: Create borrowing
+                await createBorrowingRequest();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Step 3: Login as admin (keep student session)
+                await loginAsAdmin();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Step 4: Check pending
+                await listPendingBorrowings();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Step 5: Approve
+                await approveBorrowing();
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // Step 6: Check student history
+                await checkStudentHistory();
+                
+                addLog('🎉 Complete flow test finished!', 'success');
+                updateStatus('Complete flow test completed. Check results above.', 'success');
+                
+            } catch (error) {
+                addLog(`💥 Complete flow error: ${error.message}`, 'error');
+                updateStatus('Complete flow test failed', 'error');
+            }
+        }
+
+        // Auto load
+        window.onload = function() {
+            updateStatus('🧪 Final test tool ready. Start with login buttons or run complete flow.', 'info');
+            addLog('🔧 Final test tool initialized. Ready to test approval system.', 'info');
+        };
+    </script>
+</body>
+</html>

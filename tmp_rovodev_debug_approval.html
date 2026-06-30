@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Approval System</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .log { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; height: 400px; overflow-y: auto; font-family: monospace; font-size: 12px; margin: 10px 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { border: 1px solid #dee2e6; padding: 8px; text-align: left; }
+        th { background: #f8f9fa; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-approved { background: #d4edda; color: #155724; }
+        .btn-approve { background: #28a745; color: white; padding: 4px 8px; border: none; border-radius: 3px; cursor: pointer; }
+        .btn-approve:hover { background: #218838; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Debug Approval System</h1>
+    
+    <div id="status"></div>
+    
+    <div class="grid">
+        <div>
+            <h2>📋 Current Borrowings</h2>
+            <button onclick="loadBorrowings()">Load Borrowings</button>
+            <button onclick="createTestBorrowing()">Create Test Borrowing</button>
+            <div id="borrowings-table"></div>
+        </div>
+        
+        <div>
+            <h2>🧪 Test Approval</h2>
+            <button onclick="testApprovalAPI()">Test Approval API</button>
+            <button onclick="loginAsAdmin()">Login as Admin</button>
+            <div id="approval-logs" class="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let borrowingsData = [];
+
+        function updateStatus(message, type = 'info') {
+            document.getElementById('status').innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function addLog(message, type = 'info') {
+            const logArea = document.getElementById('approval-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<span style="color: #666;">[${timestamp}]</span> ${message}`;
+            if (type === 'error') logEntry.style.color = '#dc3545';
+            if (type === 'success') logEntry.style.color = '#28a745';
+            if (type === 'warning') logEntry.style.color = '#ffc107';
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        async function loadBorrowings() {
+            try {
+                addLog('📋 Loading all borrowings...', 'info');
+                
+                const response = await fetch('/api/borrowing');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    borrowingsData = Array.isArray(data) ? data : [];
+                    addLog(`✅ Loaded ${borrowingsData.length} borrowing records`, 'success');
+                    displayBorrowings(borrowingsData);
+                } else {
+                    addLog(`❌ Failed to load borrowings: ${data.error}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog(`💥 Exception loading borrowings: ${error.message}`, 'error');
+            }
+        }
+
+        function displayBorrowings(borrowings) {
+            const tableContainer = document.getElementById('borrowings-table');
+            
+            if (borrowings.length === 0) {
+                tableContainer.innerHTML = '<p>No borrowings found</p>';
+                return;
+            }
+
+            let tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>User ID</th>
+                            <th>Book ID</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            borrowings.forEach(borrowing => {
+                const statusClass = `status-${borrowing.status}`;
+                tableHTML += `
+                    <tr>
+                        <td>${borrowing.id}</td>
+                        <td>${borrowing.user_id}</td>
+                        <td>${borrowing.book_id}</td>
+                        <td class="${statusClass}">${borrowing.status}</td>
+                        <td>${borrowing.created_at || borrowing.borrow_date || 'N/A'}</td>
+                        <td>
+                            ${borrowing.status === 'pending' 
+                                ? `<button class="btn-approve" onclick="approveBorrowing(${borrowing.id})">Approve</button>`
+                                : borrowing.status
+                            }
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += '</tbody></table>';
+            tableContainer.innerHTML = tableHTML;
+        }
+
+        async function approveBorrowing(borrowingId) {
+            try {
+                addLog(`🔄 Approving borrowing ID: ${borrowingId}`, 'info');
+                
+                const response = await fetch('/api/borrowing/approve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ borrowingId })
+                });
+
+                const result = await response.json();
+                addLog(`📊 Approval response: ${JSON.stringify(result)}`, 'info');
+
+                if (response.ok) {
+                    addLog(`✅ Approval successful: ${result.message}`, 'success');
+                    // Reload borrowings
+                    await loadBorrowings();
+                } else {
+                    addLog(`❌ Approval failed: ${result.error || result.message}`, 'error');
+                }
+
+            } catch (error) {
+                addLog(`💥 Approval exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function createTestBorrowing() {
+            try {
+                addLog('➕ Creating test borrowing...', 'info');
+                
+                const response = await fetch('/api/borrow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: 'test_user_123',
+                        bookId: 1
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    addLog(`✅ Test borrowing created: ID ${result.borrowingId}`, 'success');
+                    await loadBorrowings();
+                } else {
+                    addLog(`❌ Failed to create test borrowing: ${result.error}`, 'error');
+                }
+
+            } catch (error) {
+                addLog(`💥 Create test borrowing exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function testApprovalAPI() {
+            try {
+                addLog('🧪 Testing approval API directly...', 'info');
+                
+                // Test with a dummy ID first
+                const response = await fetch('/api/borrowing/approve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ borrowingId: 999999 })
+                });
+
+                const result = await response.json();
+                addLog(`📊 Test approval response: ${response.status} - ${JSON.stringify(result)}`, response.ok ? 'success' : 'warning');
+
+                if (!response.ok) {
+                    addLog('ℹ️ Test with dummy ID failed as expected. API endpoint exists.', 'info');
+                }
+
+            } catch (error) {
+                addLog(`💥 Approval API test exception: ${error.message}`, 'error');
+            }
+        }
+
+        async function loginAsAdmin() {
+            try {
+                addLog('👑 Logging in as admin...', 'info');
+                
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@perpus.com',
+                        password: 'admin123'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    localStorage.setItem('auth_token', result.token);
+                    localStorage.setItem('logged_in_user_id', result.user.id);
+                    localStorage.setItem('logged_in_user_data', JSON.stringify(result.user));
+                    
+                    addLog(`✅ Admin login success: ${result.user.name}`, 'success');
+                } else {
+                    addLog(`❌ Admin login failed: ${result.message}`, 'error');
+                }
+
+            } catch (error) {
+                addLog(`💥 Admin login exception: ${error.message}`, 'error');
+            }
+        }
+
+        // Auto load on page load
+        window.onload = function() {
+            updateStatus('🔧 Approval debug tool ready. Click "Load Borrowings" to start.', 'info');
+            loadBorrowings();
+        };
+    </script>
+</body>
+</html>
